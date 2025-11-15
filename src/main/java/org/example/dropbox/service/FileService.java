@@ -41,29 +41,24 @@ public class FileService {
         }
 
         try {
-            // Create storage directory if it doesn't exist
             Path root = Paths.get(storageRoot);
             if (!Files.exists(root)) {
                 Files.createDirectories(root);
                 log.info("Created storage directory: {}", root.toAbsolutePath());
             }
 
-            // Get file extension
             String ext = getFileExtension(originalFilename);
             if (ext.isEmpty()) {
                 throw new IllegalArgumentException("File must have a valid extension");
             }
 
-            // Generate unique filename
             String storedName = UUID.randomUUID() + ext;
             Path target = root.resolve(storedName);
 
-            // Validate we can write to the target location
             if (Files.exists(target) && !Files.isWritable(target)) {
                 throw new FileUploadException("Cannot write to storage location: " + target);
             }
 
-            // Copy file to storage
             try {
                 Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
                 log.info("File saved to: {}", target.toAbsolutePath());
@@ -72,7 +67,6 @@ public class FileService {
                 throw new FileUploadException("Failed to save file to storage: " + e.getMessage(), e);
             }
 
-            // Create and save metadata
             try {
                 FileMeta meta = FileMeta.builder()
                         .originalName(originalFilename)
@@ -86,7 +80,6 @@ public class FileService {
                 log.info("File metadata saved with ID: {}", saved.getId());
                 return saved;
             } catch (DataAccessException e) {
-                // If database save fails, try to clean up the file
                 try {
                     Files.deleteIfExists(target);
                     log.warn("Cleaned up file after database save failure: {}", target);
@@ -97,7 +90,7 @@ public class FileService {
                 throw new FileUploadException("Failed to save file metadata: " + e.getMessage(), e);
             }
         } catch (IllegalArgumentException e) {
-            throw e; // Re-throw validation errors
+            throw e;
         } catch (Exception e) {
             log.error("Unexpected error during file upload: {}", originalFilename, e);
             throw new FileUploadException("An unexpected error occurred during file upload: " + e.getMessage(), e);
@@ -124,7 +117,7 @@ public class FileService {
             return repo.findById(id)
                     .orElseThrow(() -> new FileNotFoundException("File with ID " + id + " not found"));
         } catch (FileNotFoundException e) {
-            throw e; // Re-throw our custom exception
+            throw e;
         } catch (DataAccessException e) {
             log.error("Database error while retrieving file with ID: {}", id, e);
             throw new FileUploadException("Failed to retrieve file: " + e.getMessage(), e);
@@ -132,18 +125,16 @@ public class FileService {
     }
 
     public byte[] getFileBytes(Long id) {
-        FileMeta meta = get(id); // This will throw FileNotFoundException if not found
+        FileMeta meta = get(id);
 
         try {
             Path filePath = Path.of(meta.getStoragePath());
             
-            // Validate file exists
             if (!Files.exists(filePath)) {
                 log.error("File not found at storage path: {}", filePath);
                 throw new FileNotFoundException("File not found at storage location: " + filePath);
             }
 
-            // Validate file is readable
             if (!Files.isReadable(filePath)) {
                 log.error("File is not readable: {}", filePath);
                 throw new FileUploadException("File is not readable: " + filePath);
@@ -153,7 +144,7 @@ public class FileService {
             log.debug("Read {} bytes from file: {}", data.length, filePath);
             return data;
         } catch (FileNotFoundException | FileUploadException e) {
-            throw e; // Re-throw our custom exceptions
+            throw e;
         } catch (IOException e) {
             log.error("Failed to read file bytes for ID: {}", id, e);
             throw new FileUploadException("Failed to read file: " + e.getMessage(), e);

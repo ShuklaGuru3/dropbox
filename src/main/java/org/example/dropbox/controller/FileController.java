@@ -25,18 +25,15 @@ public class FileController {
 
     @PostMapping
     public ResponseEntity<FileMeta> upload(@RequestParam("file") MultipartFile file) {
-        // Validate file is not empty
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File cannot be empty");
         }
 
-        // Validate file name
         String originalFilename = file.getOriginalFilename();
         if (originalFilename == null || originalFilename.trim().isEmpty()) {
             throw new IllegalArgumentException("File name cannot be empty");
         }
 
-        // Validate file extension
         String ext = getFileExtension(originalFilename);
         if (ext.isEmpty()) {
             throw new IllegalArgumentException("File must have an extension");
@@ -49,7 +46,6 @@ public class FileController {
             );
         }
 
-        // Validate file size
         if (file.getSize() > MAX_FILE_SIZE) {
             throw new IllegalArgumentException(
                 String.format("File size exceeds maximum allowed size of %d MB", MAX_FILE_SIZE / (1024 * 1024))
