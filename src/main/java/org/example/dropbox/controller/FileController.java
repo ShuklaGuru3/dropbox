@@ -1,9 +1,12 @@
 package org.example.dropbox.controller;
 
+import org.example.dropbox.dto.DropboxGenericResponse;
 import org.example.dropbox.model.FileMeta;
 import org.example.dropbox.service.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.dropbox.service.RateLimitter;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -19,12 +22,18 @@ import java.util.List;
 public class FileController {
 
     private final FileService fileService;
+
+    @Autowired
+    private RateLimitter rateLimitter;
     
     private static final List<String> ALLOWED_EXTENSIONS = List.of(".txt", ".png", ".jpg", ".jpeg", ".json", ".pdf");
     private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
     @PostMapping
-    public ResponseEntity<FileMeta> upload(@RequestParam("file") MultipartFile file) {
+    public ResponseEntity<Object> upload(@RequestParam("file") MultipartFile file) {
+        if (rateLimitter.setRate()) {
+            return DropboxGenericResponse.rateLimited();
+        }
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File cannot be empty");
         }
@@ -62,7 +71,10 @@ public class FileController {
     }
 
     @GetMapping
-    public ResponseEntity<List<FileMeta>> list() {
+    public ResponseEntity<Object> list() {
+        if (rateLimitter.setRate()) {
+            return DropboxGenericResponse.rateLimited();
+        }
         try {
             List<FileMeta> files = fileService.list();
             log.info("Retrieved {} files", files.size());
@@ -74,7 +86,10 @@ public class FileController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<FileMeta> getMeta(@PathVariable Long id) {
+    public ResponseEntity<Object> getMeta(@PathVariable Long id) {
+        if (rateLimitter.setRate()) {
+            return DropboxGenericResponse.rateLimited();
+        }
         if (id == null || id <= 0) {
             throw new IllegalArgumentException("Invalid file ID");
         }
@@ -85,7 +100,10 @@ public class FileController {
     }
 
     @GetMapping("/{id}/download")
-    public ResponseEntity<ByteArrayResource> download(@PathVariable Long id) {
+    public ResponseEntity<Object> download(@PathVariable Long id) {
+        if (rateLimitter.setRate()) {
+            return DropboxGenericResponse.rateLimited();
+        }
         if (id == null || id <= 0) {
             throw new IllegalArgumentException("Invalid file ID");
         }
