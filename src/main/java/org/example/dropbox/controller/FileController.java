@@ -5,7 +5,7 @@ import org.example.dropbox.model.FileMeta;
 import org.example.dropbox.service.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.dropbox.service.RateLimitter;
+import org.example.dropbox.service.RateLimitterService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
@@ -24,7 +24,7 @@ public class FileController {
     private final FileService fileService;
 
     @Autowired
-    private RateLimitter rateLimitter;
+    private RateLimitterService rateLimitter;
     
     private static final List<String> ALLOWED_EXTENSIONS = List.of(".txt", ".png", ".jpg", ".jpeg", ".json", ".pdf");
     private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB

@@ -6,11 +6,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.temporal.TemporalAmount;
 
 @Service
 @Slf4j
-public class RateLimitter {
+public class RateLimitterService {
 
     public static int count = 0;
     public static int maxCount = 2;
