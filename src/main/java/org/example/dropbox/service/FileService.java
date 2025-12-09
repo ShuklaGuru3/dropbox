@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -105,6 +106,78 @@ public class FileService {
         } catch (DataAccessException e) {
             log.error("Failed to retrieve file list from database", e);
             throw new FileUploadException("Failed to retrieve file list: " + e.getMessage(), e);
+        }
+    }
+
+    public List<FileMeta> listByOriginalNamePrefix(String prefix) {
+        try {
+            // Use the dedicated repository method for efficient database querying
+            List<FileMeta> files = repo.findByOriginalNameStartingWith(prefix);
+
+            log.debug("Retrieved {} files from database with originalName prefix '{}'", files.size(), prefix);
+            return files;
+
+        } catch (DataAccessException e) {
+            log.error("Failed to retrieve file list from database for originalName prefix '{}'", prefix, e);
+            // Assuming FileUploadException is your custom exception
+            throw new FileUploadException("Failed to retrieve file list: " + e.getMessage(), e);
+        }
+    }
+
+    public List<FileMeta> searchByComplexQuery(String query) {
+        if (query == null || query.trim().isEmpty()) {
+            // If the query is empty, return all files.
+            return repo.findAll();
+        }
+
+        String lowerQuery = query.trim().toLowerCase();
+
+        try {
+            // 1. Fetch ALL files first (or use a single complex native query if performance is critical)
+            List<FileMeta> allFiles = repo.findAll();
+
+            // 2. Filter the list in memory based on the inferred query type
+            return allFiles.stream().filter(file -> {
+
+                // --- A. Filter by ORIGINAL NAME Prefix (Always a fallback) ---
+                if (file.getOriginalName() != null && file.getOriginalName().toLowerCase().startsWith(lowerQuery)) {
+                    return true;
+                }
+
+                // --- B. Filter by CONTENT TYPE Prefix ---
+                if (file.getContentType() != null && file.getContentType().toLowerCase().startsWith(lowerQuery)) {
+                    return true;
+                }
+
+                // --- C. Filter by CREATED YEAR (e.g., "2025") ---
+                // Heuristic: Check if the query is a 4-digit number (potential year)
+                if (lowerQuery.matches("\\d{4}")) {
+                    try {
+                        String fileYear = file.getCreatedAt().toString().substring(0, 4); // YYYY
+                        if (fileYear.equals(lowerQuery)) {
+                            return true;
+                        }
+                    } catch (Exception ignored) { /* Ignore parsing errors */ }
+                }
+
+                // --- D. Filter by FILE SIZE (e.g., ">10MB", "<100000") ---
+                // Heuristic: Check for size comparison (simplified, focusing on exact byte match for simplicity here)
+                // A better implementation would use complex regex for operators like > <
+                try {
+                    long sizeQuery = Long.parseLong(lowerQuery);
+                    if (file.getSize() == sizeQuery) {
+                        return true;
+                    }
+                } catch (NumberFormatException ignored) { /* Not a number */ }
+
+                // If none of the specific filters match, the file is excluded.
+                return false;
+
+            }).collect(Collectors.toList());
+
+        } catch (DataAccessException e) {
+            log.error("Failed to retrieve file list during complex search: {}", query, e);
+            throw new FileUploadException("Failed to perform search: " + e.getMessage(), e);
         }
     }
 
